@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Morning Shortlist</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#eef3f1;--ink:#102a2a;--soft:#4f6664;--line:#c3d3cf;--mark:#0b7a6e}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0f2224;--ink:#e6f0ed;--soft:#9db5b1;--line:#2b4548;--mark:#5fd0bd}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 'Bricolage Grotesque',system-ui,sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+main{max-width:40rem;margin:auto;padding:1.5rem 1.1rem 3rem}
+h1{font-size:2.3rem;font-weight:800;line-height:1.05;margin:0 0 .3rem}
+p{margin:.5rem 0}small,.soft{color:var(--soft)}
+details{border-top:2px solid var(--line);padding:.9rem 0}
+summary{cursor:pointer;list-style:none;display:grid;grid-template-columns:1fr auto;gap:.1rem .8rem}
+summary b{font-size:1.25rem;font-weight:800}
+.score{font-size:1.9rem;font-weight:800;color:var(--mark);grid-row:span 2;grid-column:2;align-self:center}
+.bar{grid-column:1/-1;height:6px;background:var(--line);margin-top:.4rem}
+.bar i{display:block;height:100%;background:var(--mark)}
+h3{font-size:1rem;margin:1rem 0 0}
+dl{display:grid;grid-template-columns:1fr auto;gap:.25rem 1rem;margin:1rem 0 0}
+dd{margin:0;text-align:right}
+</style></head><body><main>
+<h1>Morning shortlist</h1>
+<p id="date" class="soft">Loading today’s report…</p>
+<p id="summary"></p>
+<div id="list"></div>
+<p><small>Scores rank only the stocks on your watchlist. This is screening, not financial advice.</small></p>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+function el(tag, text, parent) {
+  const e = document.createElement(tag);
+  if (text != null) e.textContent = text;
+  if (parent) parent.append(e);
+  return e;
+}
+const pct = v => v == null ? 'No data' : (v * 100).toFixed(1) + '%';
+async function load() {
+  try {
+    const res = await fetch('report.json', {cache: 'no-store'});
+    if (!res.ok) throw new Error();
+    const r = await res.json();
+    $('date').textContent = 'Updated ' + new Date(r.generated).toLocaleString();
+    $('summary').textContent = r.summary;
+    $('list').replaceChildren();
+    for (const s of r.stocks) {
+      const d = el('details', null, $('list'));
+      const head = el('summary', null, d);
+      el('b', s.name, head);
+      el('span', Math.round(s.score), head).className = 'score';
+      el('small', `${s.ticker}, ${s.currency || ''} ${s.price} at ${s.price_date}`, head);
+      const bar = el('span', null, head);
+      bar.className = 'bar';
+      el('i', null, bar).style.width = s.score + '%';
+      const dl = el('dl', null, d);
+      for (const [k, v] of [['6-month return', pct(s.return_6m)],
+          ['Forward P/E', s.forward_pe ? s.forward_pe.toFixed(1) : 'No data'],
+          ['Return on equity', pct(s.return_on_equity)],
+          ['Revenue growth', pct(s.revenue_growth)],
+          ['Volatility', pct(s.volatility)]]) {
+        el('dt', k, dl); el('dd', v, dl);
+      }
+      for (const [key, label] of [['why', 'Why it ranks'], ['valuation', 'Valuation and trend'],
+          ['news', 'Recent headlines'], ['risks', 'Risks'], ['change_view', 'What would change the view']]) {
+        if (s.analysis[key]) { el('h3', label, d); el('p', s.analysis[key], d); }
+      }
+    }
+  } catch {
+    $('date').textContent = 'No report yet. Run the daily-stocks workflow, then reload.';
+  }
+}
+load();
+</script></body></html>
